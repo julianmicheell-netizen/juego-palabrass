@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Adivina la palabra</title>
+
+<style>
+body{
+    font-family: Arial;
+    text-align:center;
+    background:white;
+    overflow-x:hidden;
+}
+
+#pregunta{ font-size:28px; margin-top:20px; }
+
+#tablero{
+    display:grid;
+    grid-template-rows:repeat(6,1fr);
+    gap:8px;
+    width:max-content;
+    margin:30px auto;
+}
+
+.fila{ display:grid; gap:8px; }
+
+.celda{
+    width:65px;
+    height:65px;
+    border:3px solid #ccc;
+    font-size:30px;
+    font-weight:bold;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+}
+
+.correcta{background:#6aaa64;color:white;}
+.existe{background:#c9b458;color:white;}
+.noexiste{background:#787c7e;color:white;}
+
+#mensaje{font-size:22px;}
+
+#confeti{
+    position:fixed;
+    top:0;
+    left:0;
+    pointer-events:none;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="confeti"></canvas>
+
+<h1>ADIVINA LA PALABRA</h1>
+<div id="pregunta"></div>
+<div id="tablero"></div>
+<h2 id="mensaje"></h2>
+
+<script>
+const FILAS=6;
+
+let preguntas=[
+{p:"Conflicto histórico después de 1945", r:"GUERRA FRIA"},
+{p:"Componente electrónico de 1947", r:"TRANSISTOR"},
+{p:"Molécula descubierta en 1953", r:"ADN"},
+{p:"Primer satélite artificial", r:"SPUTNIK"},
+{p:"Era que inició en 1980", r:"DIGITAL"},
+{p:"Cerebro de la computadora", r:"MICROPROCESADOR"},
+{p:"Red global de comunicación", r:"INTERNET"},
+{p:"Tecnología a escala mínima", r:"NANOTECNOLOGIA"},
+{p:"Energía que cuida el ambiente", r:"RENOVABLES"},
+{p:"Valor para usar la tecnología", r:"RESPONSABILIDAD"}
+];
+
+let usadas=[];
+let palabra="";
+let COLUMNAS=0;
+let filaActual=0;
+let colActual=0;
+let juegoActivo=true;
+
+const tablero=document.getElementById("tablero");
+const txtPregunta=document.getElementById("pregunta");
+const mensaje=document.getElementById("mensaje");
+
+function iniciar(){
+    mensaje.textContent="";
+
+    if(usadas.length===preguntas.length){
+        txtPregunta.textContent="YA NO HAY PREGUNTAS 😢";
+        juegoActivo=false;
+        return;
+    }
+
+    let disponibles=preguntas.filter(x=>!usadas.includes(x));
+    let obj=disponibles[Math.floor(Math.random()*disponibles.length)];
+    usadas.push(obj);
+
+    palabra=obj.r.toUpperCase();
+    COLUMNAS=palabra.length;
+    txtPregunta.textContent=obj.p;
+
+    filaActual=0;
+    colActual=0;
+    crearTablero();
+    juegoActivo=true;
+}
+
+function crearTablero(){
+    tablero.innerHTML="";
+    for(let i=0;i<FILAS;i++){
+        let fila=document.createElement("div");
+        fila.className="fila";
+        fila.style.gridTemplateColumns=`repeat(${COLUMNAS},65px)`;
+
+        for(let j=0;j<COLUMNAS;j++){
+            let celda=document.createElement("div");
+            celda.className="celda";
+            fila.appendChild(celda);
+        }
+        tablero.appendChild(fila);
+    }
+}
+
+document.addEventListener("keydown",(e)=>{
+    if(!juegoActivo) return;
+    let filas=document.getElementsByClassName("fila");
+    let celdas=filas[filaActual].children;
+
+    if(e.key.match(/^[a-zñ]$/i) && colActual<COLUMNAS){
+        celdas[colActual].textContent=e.key.toUpperCase();
+        colActual++;
+    }
+
+    if(e.key==="Backspace" && colActual>0){
+        colActual--;
+        celdas[colActual].textContent="";
+    }
+
+    if(e.key==="Enter" && colActual===COLUMNAS){
+        revisar(celdas);
+    }
+});
+
+function revisar(celdas){
+    let intento="";
+    for(let c of celdas) intento+=c.textContent;
+
+    for(let i=0;i<COLUMNAS;i++){
+        let letra=intento[i];
+        if(letra===palabra[i]) celdas[i].classList.add("correcta");
+        else if(palabra.includes(letra)) celdas[i].classList.add("existe");
+        else celdas[i].classList.add("noexiste");
+    }
+
+    if(intento===palabra){
+        mensaje.textContent="🎉 Correcto";
+        lanzarConfeti();
+        juegoActivo=false;
+        setTimeout(iniciar,2000);
+        return;
+    }
+
+    filaActual++;
+    colActual=0;
+
+    if(filaActual===FILAS){
+        mensaje.textContent="❌ Era: "+palabra;
+        juegoActivo=false;
+        setTimeout(iniciar,1500);
+    }
+}
+
+//// CONFETI MULTICOLOR 🎉
+const canvas=document.getElementById("confeti");
+const ctx=canvas.getContext("2d");
+canvas.width=window.innerWidth;
+canvas.height=window.innerHeight;
+
+let piezas=[];
+let colores=["#ff0","#0ff","#f0f","#0f0","#f00","#00f","#ffa500","#ff69b4"];
+
+function lanzarConfeti(){
+    piezas=[];
+    for(let i=0;i<180;i++){
+        piezas.push({
+            x:Math.random()*canvas.width,
+            y:Math.random()*canvas.height-canvas.height,
+            r:Math.random()*6+4,
+            d:Math.random()*5+2,
+            color: colores[Math.floor(Math.random()*colores.length)]
+        });
+    }
+    animarConfeti();
+}
+
+function animarConfeti(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    piezas.forEach(p=>{
+        ctx.fillStyle=p.color;
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+        ctx.fill();
+        p.y+=p.d;
+    });
+    requestAnimationFrame(animarConfeti);
+}
+
+iniciar();
+</script>
+
+</body>
+</html>
